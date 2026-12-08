@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShysCoin (SHY) 公开区块链浏览器</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #151f32;
+      --panel-2: #0a101d;
+      --border: #283652;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --btc: #f7931a;
+      --btc-bg: rgba(247, 147, 26, 0.14);
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.14);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.15);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at top right, #23190c 0%, var(--bg) 42%);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    .container { max-width: 1320px; margin: 0 auto; padding: 20px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px 22px; margin-bottom: 14px;
+    }
+    h1 { margin: 0; font-size: 22px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px;
+      border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--border);
+      background: var(--panel-2);
+    }
+    .badge.btc { color: var(--btc); background: var(--btc-bg); border-color: rgba(247, 147, 26, 0.45); }
+    .badge.ok { color: var(--green); background: var(--green-bg); border-color: rgba(34, 197, 94, 0.4); }
+    .badge.warn { color: var(--amber); background: var(--amber-bg); border-color: rgba(245, 158, 11, 0.4); }
+
+    .genesis-banner {
+      background: linear-gradient(90deg, rgba(247, 147, 26, 0.12), rgba(56, 189, 248, 0.08));
+      border: 1px solid rgba(247, 147, 26, 0.35);
+      border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; font-size: 13px;
+    }
+    .metrics {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px;
+    }
+    @media (max-width: 960px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) { .metrics { grid-template-columns: 1fr; } }
+
+    .metric {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+    }
+    .metric .label { font-size: 12px; color: var(--muted); }
+    .metric .val { font-size: 20px; font-weight: 700; margin-top: 4px; }
+    .metric .sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+    .layout {
+      display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 16px; align-items: start;
+    }
+    @media (max-width: 1020px) { .layout { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px; font-size: 16px; display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid var(--border); padding-bottom: 10px;
+    }
+
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center;
+    }
+    input[type="text"] {
+      flex: 1; min-width: 220px; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--text); font-size: 13px; outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--btc); }
+
+    button {
+      border: none; border-radius: 8px; padding: 8px 13px; font-size: 13px; font-weight: 600;
+      cursor: pointer; background: #334155; color: var(--text); white-space: nowrap;
+    }
+    button:hover { opacity: 0.9; }
+    button.active { background: var(--btc); color: #0b1120; }
+
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; word-break: break-all; }
+    .muted { color: var(--muted); font-size: 12px; }
+
+    .addr-item {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; margin-bottom: 8px; cursor: pointer; transition: border-color 0.15s;
+    }
+    .addr-item:hover, .addr-item.selected { border-color: var(--btc); }
+
+    .block-item {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 13px 15px; margin-bottom: 10px;
+    }
+    .block-item.has-user-tx { border-left: 4px solid var(--accent); }
+    .block-item.genesis { border-left: 4px solid var(--btc); }
+
+    .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+    .tx-box {
+      margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: rgba(21, 31, 50, 0.85);
+      border: 1px solid var(--border); font-size: 12.5px;
+    }
+    .pager { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 12px; }
+    .error-box {
+      background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fca5a5; padding: 14px; border-radius: 10px; font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>
+          <span>₿ ShysCoin (SHY) 公开区块链浏览器</span>
+          <span class="badge ok">🔒 仅含公开账本 · 绝无私钥</span>
+        </h1>
+        <div class="muted" id="metaLine">正在加载链上公开快照...</div>
+      </div>
+      <div class="row">
+        <span class="badge btc">前缀: shy1</span>
+        <span class="badge">P2P 端口: 27333</span>
+      </div>
+    </header>
+
+    <div class="genesis-banner">
+      <div><strong>🌱 创世区块刻字（Block #0）：</strong> <span class="mono" id="genesisMsg" style="color:#fde68a;">-</span></div>
+      <div class="muted" style="margin-top:4px;">创世哈希：<span class="mono" id="genesisHash">-</span></div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric">
+        <div class="label">📦 当前区块高度</div>
+        <div class="val" id="mHeight">-</div>
+        <div class="sub" id="mBlocks">-</div>
+      </div>
+      <div class="metric">
+        <div class="label">🪙 已发行总量 / 21,000,000 SHY</div>
+        <div class="val" style="color:var(--btc)" id="mSupply">-</div>
+        <div class="sub" id="mHalving">-</div>
+      </div>
+      <div class="metric">
+        <div class="label">💸 真实转账 / 累计矿工费</div>
+        <div class="val" id="mUserTx">-</div>
+        <div class="sub" id="mFees">-</div>
+      </div>
+      <div class="metric">
+        <div class="label">🕒 链上最新更新时间</div>
+        <div class="val" style="font-size:15px;" id="mUpdated">-</div>
+        <div class="sub" id="mAddrs">-</div>
+      </div>
+    </div>
+
+    <div id="errArea"></div>
+
+    <div class="layout">
+      <!-- 公开地址余额榜 -->
+      <aside class="card">
+        <h2>
+          <span>🏆 公开地址余额榜</span>
+          <span class="muted">点击筛选相关区块</span>
+        </h2>
+        <div id="richList"></div>
+      </aside>
+
+      <!-- 区块浏览器 -->
+      <main class="card">
+        <h2>
+          <span>⛓️ 区块与交易明细</span>
+          <span class="muted" id="filterInfo">显示全部区块</span>
+        </h2>
+        <div class="toolbar">
+          <input id="searchInput" type="text" placeholder="搜索区块高度(如 202)、区块哈希、交易 txid 或 shy1 地址..." oninput="onSearch()" />
+          <button id="btnUserTxOnly" onclick="toggleUserTxOnly()">只看有转账的区块</button>
+          <button onclick="clearFilters()">重置筛选</button>
+        </div>
+        <div id="blockList"></div>
+        <div class="pager" id="pager"></div>
+      </main>
+    </div>
+  </div>
+
+  <script src="./chain-data.js"></script>
+  <script>
+    const SATS = 100000000;
+    const fmt = (sats) => (Number(sats || 0) / SATS).toFixed(8);
+    const short = (s) => (s && s.length > 22 ? s.slice(0, 12) + '...' + s.slice(-8) : s || '');
+
+    let chainData = null;
+    let onlyUserTx = false;
+    let searchQuery = '';
+    let currentPage = 1;
+    const PAGE_SIZE = 15;
+
+    function toggleUserTxOnly() {
+      onlyUserTx = !onlyUserTx;
+      document.getElementById('btnUserTxOnly').classList.toggle('active', onlyUserTx);
+      currentPage = 1;
+      renderBlocks();
+    }
+
+    function filterByAddress(addr) {
+      const input = document.getElementById('searchInput');
+      if (input.value === addr) {
+        input.value = '';
+        searchQuery = '';
+      } else {
+        input.value = addr;
+        searchQuery = addr.toLowerCase();
+      }
+      currentPage = 1;
+      renderRichList();
+      renderBlocks();
+    }
+
+    function onSearch() {
+      searchQuery = document.getElementById('searchInput').value.trim().toLowerCase();
+      currentPage = 1;
+      renderRichList();
+      renderBlocks();
+    }
+
+    function clearFilters() {
+      onlyUserTx = false;
+      searchQuery = '';
+      currentPage = 1;
+      document.getElementById('searchInput').value = '';
+      document.getElementById('btnUserTxOnly').classList.remove('active');
+      renderRichList();
+      renderBlocks();
+    }
+
+    function renderRichList() {
+      const el = document.getElementById('richList');
+      if (!chainData || !chainData.richList.length) {
+        el.innerHTML = '<div class="muted">暂无持币地址</div>';
+        return;
+      }
+      el.innerHTML = chainData.richList
+        .map((a, idx) => {
+          const total = a.spendableSats + a.immatureSats;
+          const selected = searchQuery === a.address.toLowerCase();
+          return `
+            <div class="addr-item ${selected ? 'selected' : ''}" onclick="filterByAddress('${a.address}')">
+              <div class="row">
+                <strong>#${idx + 1} 持币地址</strong>
+                <span style="color:var(--btc);font-weight:700;">${fmt(total)} SHY</span>
+              </div>
+              <div class="mono muted" style="margin:4px 0;">${a.address}</div>
+              <div class="row muted">
+                <span>可用: <strong style="color:var(--green)">${fmt(a.spendableSats)}</strong></span>
+                <span>未成熟: <strong style="color:var(--amber)">${fmt(a.immatureSats)}</strong></span>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function renderBlocks() {
+      if (!chainData) return;
+      let filtered = chainData.blocks;
+
+      if (onlyUserTx) {
+        filtered = filtered.filter((b) => b.transactions.some((t) => !t.isCoinbase));
+      }
+
+      if (searchQuery) {
+        filtered = filtered.filter((b) => {
+          if (String(b.height) === searchQuery || ('#' + b.height) === searchQuery) return true;
+          if (b.hash.toLowerCase().includes(searchQuery)) return true;
+          return b.transactions.some((tx) => {
+            if (tx.txid.toLowerCase().includes(searchQuery)) return true;
+            if (tx.inputs.some((i) => i.address.toLowerCase().includes(searchQuery))) return true;
+            if (tx.outputs.some((o) => o.address.toLowerCase().includes(searchQuery))) return true;
+            return false;
+          });
+        });
+      }
+
+      const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+      if (currentPage > totalPages) currentPage = totalPages;
+      const start = (currentPage - 1) * PAGE_SIZE;
+      const pageItems = filtered.slice(start, start + PAGE_SIZE);
+
+      document.getElementById('filterInfo').textContent = `匹配 ${filtered.length} 个区块（第 ${currentPage}/${totalPages} 页）`;
+
+      const listEl = document.getElementById('blockList');
+      listEl.innerHTML = pageItems.length
+        ? pageItems
+            .map((b) => {
+              const hasUserTx = b.transactions.some((t) => !t.isCoinbase);
+              const timeStr = new Date(b.timestamp * 1000).toLocaleString();
+              return `
+                <div class="block-item ${b.height === 0 ? 'genesis' : ''} ${hasUserTx ? 'has-user-tx' : ''}">
+                  <div class="row">
+                    <div>
+                      <strong>${b.height === 0 ? '🌱 创世区块 #0' : `📦 区块 #${b.height}`}</strong>
+                      ${hasUserTx ? '<span class="badge ok" style="margin-left:6px;">含用户转账</span>' : ''}
+                    </div>
+                    <span class="muted">${timeStr}</span>
+                  </div>
+                  <div class="mono muted" style="margin-top:4px;">哈希: ${b.hash}</div>
+                  <div class="row muted" style="margin-top:4px;">
+                    <span>Nonce: <span class="mono">${b.nonce}</span> · 难度目标: <span class="mono">${b.nBits}</span></span>
+                    <span>交易数: ${b.txCount} · 手续费: ${b.feeSats} sat</span>
+                  </div>
+                  ${b.transactions
+                    .map((tx) => {
+                      if (tx.isCoinbase) {
+                        const mainOut = tx.outputs.find((o) => o.address !== 'OP_RETURN') || tx.outputs[0];
+                        return `
+                          <div class="tx-box">
+                            <div class="row">
+                              <span>⛏️ <strong>Coinbase 创币奖励</strong> → <span class="mono">${short(mainOut.address)}</span></span>
+                              <span style="color:var(--green);font-weight:700;">+${fmt(mainOut.amountSats)} SHY</span>
+                            </div>
+                          </div>
+                        `;
+                      }
+                      return `
+                        <div class="tx-box" style="border-color:rgba(56,189,248,0.45);">
+                          <div class="row">
+                            <span>💸 <strong>用户转账</strong> <span class="mono muted">(${short(tx.txid)})</span></span>
+                            <span class="badge warn">矿工费 ${tx.feeSats} sat</span>
+                          </div>
+                          <div class="muted" style="margin-top:4px;">
+                            转出: ${tx.inputs.map((i) => `<span class="mono">${short(i.address)}</span> (${fmt(i.amountSats)} SHY)`).join(', ')}
+                          </div>
+                          <div style="margin-top:2px;">
+                            去向: ${tx.outputs.map((o) => `<span class="mono" style="color:var(--accent)">${short(o.address)}</span> (${fmt(o.amountSats)} SHY)`).join(' · ')}
+                          </div>
+                        </div>
+                      `;
+                    })
+                    .join('')}
+                </div>
+              `;
+            })
+            .join('')
+        : '<div class="muted" style="padding:16px 0;">没有匹配的区块或交易记录</div>';
+
+      const pager = document.getElementById('pager');
+      pager.innerHTML = totalPages > 1
+        ? `
+          <button ${currentPage <= 1 ? 'disabled' : ''} onclick="currentPage--;renderBlocks()">上一页</button>
+          <span class="muted">第 ${currentPage} / ${totalPages} 页</span>
+          <button ${currentPage >= totalPages ? 'disabled' : ''} onclick="currentPage++;renderBlocks()">下一页</button>
+        `
+        : '';
+    }
+
+    async function load() {
+      try {
+        try {
+          const resp = await fetch('./chain.json?t=' + Date.now());
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          chainData = await resp.json();
+        } catch (fetchErr) {
+          if (window.SHYSCOIN_SNAPSHOT) {
+            chainData = window.SHYSCOIN_SNAPSHOT;
+          } else {
+            throw fetchErr;
+          }
+        }
+
+        const genesis = chainData.blocks.find((b) => b.height === 0);
+        document.getElementById('genesisMsg').textContent = chainData.genesisMessage;
+        document.getElementById('genesisHash').textContent = genesis ? genesis.hash : '-';
+        document.getElementById('metaLine').textContent = `数据来源于本地 ShysCoin 全节点公开导出快照 · 非托管无私钥风险`;
+        document.getElementById('mHeight').textContent = `#${chainData.height}`;
+        document.getElementById('mBlocks').textContent = `共 ${chainData.totalBlocks} 个区块（含创世块）`;
+        document.getElementById('mSupply').textContent = `${fmt(chainData.totalSupplySats)} SHY`;
+        document.getElementById('mHalving').textContent = `距首次减半还剩 ${Math.max(0, 210000 - chainData.height).toLocaleString()} 块`;
+        document.getElementById('mUserTx').textContent = `${chainData.userTxCount} 笔`;
+        document.getElementById('mFees').textContent = `累计矿工手续费: ${chainData.totalFeesSats} sat`;
+        document.getElementById('mUpdated').textContent = new Date(chainData.updatedAt).toLocaleString();
+        document.getElementById('mAddrs').textContent = `当前持币公开地址数: ${chainData.richList.length}`;
+
+        renderRichList();
+        renderBlocks();
+      } catch (err) {
+        document.getElementById('errArea').innerHTML =
+          `<div class="error-box">无法读取 <code>chain.json</code>（${err.message}）。如果您是直接双击本地 HTML 文件打开，浏览器安全策略可能会拦截本地 fetch；建议发布到 GitHub Pages 在线浏览，或通过本地 HTTP 访问。</div>`;
+      }
+    }
+
+    load();
+  </script>
+</body>
+</html>
