@@ -1,0 +1,70 @@
+name: Build ShysCoin for Windows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Import Visual Studio environment
+        run: py -3 .github/ci-windows.py standard github_import_vs_env
+
+      - name: Configure
+        run: |
+          cmake -E env "CXXFLAGS=-Wno-error=return-type -Wno-error=conditional-uninitialized -Wno-error=unused-macros" cmake -B build -Werror=dev --preset=windows `
+            -DVCPKG_HOST_TRIPLET=x64-windows-release `
+            -DVCPKG_TARGET_TRIPLET=x64-windows-release `
+            -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON `
+            -DVCPKG_MANIFEST_FEATURES=wallet `
+            -DBUILD_BITCOIN_BIN=OFF `
+            -DBUILD_GUI=OFF `
+            -DBUILD_TESTS=OFF `
+            -DBUILD_TX=OFF `
+            -DBUILD_UTIL=OFF `
+            -DBUILD_WALLET_TOOL=ON `
+            -DWITH_ZMQ=OFF `
+            -DENABLE_EXTERNAL_SIGNER=OFF `
+            -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+        shell: pwsh
+
+      - name: Build core executables
+        run: cmake --build build --config Release --parallel
+
+      - name: Package executables
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $buildBin = Join-Path $PWD "build/bin/Release"
+          $packageDir = Join-Path $PWD "dist/ShysCoin"
+          New-Item -ItemType Directory -Force $packageDir | Out-Null
+
+          foreach ($name in @("bitcoind.exe", "bitcoin-cli.exe", "bitcoin-wallet.exe")) {
+            $source = Join-Path $buildBin $name
+            if (-not (Test-Path $source)) { throw "Missing expected executable: $source" }
+            Copy-Item $source $packageDir
+          }
+
+          Get-ChildItem $buildBin -Filter "*.dll" -File | Copy-Item -Destination $packageDir -Force
+          $vcpkgBin = Join-Path $PWD "vcpkg_installed/x64-windows-release/bin"
+          if (Test-Path $vcpkgBin) {
+            Get-ChildItem $vcpkgBin -Filter "*.dll" -File | Copy-Item -Destination $packageDir -Force
+          }
+
+          & (Join-Path $packageDir "bitcoind.exe") -version
+          & (Join-Path $packageDir "bitcoin-cli.exe") -version
+          & (Join-Path $packageDir "bitcoin-wallet.exe") -version
+
+      - name: Upload Windows binaries
+        uses: actions/upload-artifact@v7
+        with:
+          name: shyscoin-windows-x64
+          path: dist/ShysCoin/
+          if-no-files-found: error
+          retention-days: 14
