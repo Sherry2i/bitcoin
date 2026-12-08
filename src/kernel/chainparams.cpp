@@ -151,12 +151,12 @@ public:
         m_assumed_blockchain_size = 1;
         m_assumed_chain_state_size = 1;
 
-        const char* shyscoin_genesis_msg = "08/Dec/2026 AI made all of this possible, creating my own cryptocurrency here";
+        const char* shyscoin_genesis_msg = "08/Dec/2026 AI made this possible. Sherry2i, Gemini 4 Hydrogen & GitHub Copilot: ShysCoin";
         const CScript shyscoin_genesis_script = CScript() << "04678afdb0fe5548271967f1a67130b7105cd6a828e03909a67962e0ea1f61deb649f6bc3f4cef38c4f35504e51ec112de5c384df7ba0b8d578a4c702b6bf11d5f"_hex << OP_CHECKSIG;
-        genesis = CreateGenesisBlock(shyscoin_genesis_msg, shyscoin_genesis_script, 1796736119, 87681, 0x1e0fffff, 1, 50 * COIN);
+        genesis = CreateGenesisBlock(shyscoin_genesis_msg, shyscoin_genesis_script, 1796736731, 1577847, 0x1e0fffff, 1, 50 * COIN);
         consensus.hashGenesisBlock = genesis.GetHash();
-        assert(consensus.hashGenesisBlock == uint256{"000008c51bdea059fda1398a0334cbbce133fbb3cc4aac0be4af93959b5a516e"});
-        assert(genesis.hashMerkleRoot == uint256{"6db2fc9a2fcd1422b199107997649844aa531bdb0da68993572147ef3114553a"});
+        assert(consensus.hashGenesisBlock == uint256{"000008a55e1c1db0ec86fc5e8c9538a8bd21e02adfd8c277c65333156ec5723a"});
+        assert(genesis.hashMerkleRoot == uint256{"e516ed97fdfe7b0077fb3c422db629a5260f946c49c06cbfdca160f3ec3adc51"});
 
         vSeeds.clear();
 
@@ -177,7 +177,7 @@ public:
         m_assumeutxo_data = {};
 
         chainTxData = ChainTxData{
-            .nTime    = 1796736119,
+            .nTime    = 1796736731,
             .tx_count = 0,
             .dTxRate  = 0.001,
         };
