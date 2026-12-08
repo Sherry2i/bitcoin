@@ -16,15 +16,21 @@ jobs:
       - name: Import Visual Studio environment
         run: py -3 .github/ci-windows.py standard github_import_vs_env
 
+      - name: Cache vcpkg binaries
+        uses: actions/cache@v5
+        with:
+          path: ~/AppData/Local/vcpkg/archives
+          key: shyscoin-win64-qt-${{ hashFiles('vcpkg.json') }}
+
       - name: Configure
         run: |
           cmake -E env "CXXFLAGS=-Wno-error=return-type -Wno-error=conditional-uninitialized -Wno-error=unused-macros" cmake -B build -Werror=dev --preset=windows `
             -DVCPKG_HOST_TRIPLET=x64-windows-release `
             -DVCPKG_TARGET_TRIPLET=x64-windows-release `
             -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON `
-            -DVCPKG_MANIFEST_FEATURES=wallet `
+            "-DVCPKG_MANIFEST_FEATURES=wallet;qt" `
             -DBUILD_BITCOIN_BIN=OFF `
-            -DBUILD_GUI=OFF `
+            -DBUILD_GUI=ON `
             -DBUILD_TESTS=OFF `
             -DBUILD_TX=OFF `
             -DBUILD_UTIL=OFF `
@@ -34,7 +40,7 @@ jobs:
             -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
         shell: pwsh
 
-      - name: Build core executables
+      - name: Build executables and GUI
         run: cmake --build build --config Release --parallel
 
       - name: Package executables
@@ -45,16 +51,42 @@ jobs:
           $packageDir = Join-Path $PWD "dist/ShysCoin"
           New-Item -ItemType Directory -Force $packageDir | Out-Null
 
-          foreach ($name in @("bitcoind.exe", "bitcoin-cli.exe", "bitcoin-wallet.exe")) {
+          foreach ($name in @("bitcoind.exe", "bitcoin-cli.exe", "bitcoin-wallet.exe", "bitcoin-qt.exe")) {
             $source = Join-Path $buildBin $name
             if (-not (Test-Path $source)) { throw "Missing expected executable: $source" }
             Copy-Item $source $packageDir
           }
 
           Get-ChildItem $buildBin -Filter "*.dll" -File | Copy-Item -Destination $packageDir -Force
-          $vcpkgBin = Join-Path $PWD "vcpkg_installed/x64-windows-release/bin"
-          if (Test-Path $vcpkgBin) {
-            Get-ChildItem $vcpkgBin -Filter "*.dll" -File | Copy-Item -Destination $packageDir -Force
+          foreach ($vcpkgRoot in @((Join-Path $PWD "vcpkg_installed/x64-windows-release"), (Join-Path $PWD "build/vcpkg_installed/x64-windows-release"))) {
+            foreach ($binDir in @((Join-Path $vcpkgRoot "bin"), (Join-Path $vcpkgRoot "Qt6/bin"))) {
+              if (Test-Path $binDir) {
+                Get-ChildItem $binDir -Filter "*.dll" -File | Copy-Item -Destination $packageDir -Force
+              }
+            }
+            foreach ($qtPlugins in @((Join-Path $vcpkgRoot "Qt6/plugins"), (Join-Path $vcpkgRoot "plugins"))) {
+              if (Test-Path $qtPlugins) {
+                foreach ($sub in @("platforms", "styles", "imageformats")) {
+                  $srcSub = Join-Path $qtPlugins $sub
+                  if (Test-Path $srcSub) {
+                    Copy-Item $srcSub -Destination (Join-Path $packageDir $sub) -Recurse -Force
+                  }
+                }
+              }
+            }
+          }
+
+          if (-not (Test-Path (Join-Path $packageDir "platforms/qwindows.dll"))) {
+            $qwin = Get-ChildItem $PWD -Filter "qwindows.dll" -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($qwin) {
+              $platDir = Join-Path $packageDir "platforms"
+              New-Item -ItemType Directory -Force $platDir | Out-Null
+              Copy-Item $qwin.FullName $platDir -Force
+            }
+          }
+
+          if (-not (Test-Path (Join-Path $packageDir "platforms/qwindows.dll"))) {
+            throw "Missing Qt platform plugin: platforms/qwindows.dll"
           }
 
           & (Join-Path $packageDir "bitcoind.exe") -version
